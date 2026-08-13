@@ -22,9 +22,20 @@ without an update, the harness adds a reminder alongside the tool results.
               rounds_since_todo >= 3 -> add <reminder>
 """
 
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import ast
 import json
-import os
 import subprocess
 from pathlib import Path
 
@@ -275,6 +286,7 @@ register_hook("Stop", summary_hook)
 
 # -- Agent loop with the reminder counter --
 
+@mlflow.trace
 def agent_loop(messages: list):
     rounds_since_todo = 0
     while True:
@@ -326,7 +338,8 @@ def agent_loop(messages: list):
         messages.append({"role": "user", "content": results})
 
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
     print("s05: TodoWrite - plan before execution")
     print("Enter a question, press Enter to send. Type q to quit.\n")
 
@@ -345,3 +358,8 @@ if __name__ == "__main__":
             if getattr(block, "type", None) == "text":
                 print(block.text)
         print()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()

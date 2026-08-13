@@ -20,7 +20,18 @@ Hooks run callbacks at fixed points in the agent loop:
          +---------------- tool_result ------------------+
 """
 
-import os
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import subprocess
 from pathlib import Path
 
@@ -197,6 +208,7 @@ register_hook("Stop", summary_hook)
 # s03: if not check_permission(block): ...
 # s04: if trigger_hooks("PreToolUse", block): ...
 
+@mlflow.trace
 def agent_loop(messages: list):
     while True:
         response = client.messages.create(
@@ -208,7 +220,7 @@ def agent_loop(messages: list):
         if response.stop_reason != "tool_use":
             force = trigger_hooks("Stop", messages)
             if force:
-                messages.append({"role": "user", "content": force})
+                messages.append({"role": "user", "content": force})  # "别停，再干一轮"（把错误注入回对话让模型自纠）
                 continue
             return
 
@@ -221,7 +233,7 @@ def agent_loop(messages: list):
             blocked = trigger_hooks("PreToolUse", block)
             if blocked:
                 results.append({"type": "tool_result", "tool_use_id": block.id,
-                                "content": str(blocked)})
+                                "content": str(blocked)})  # 相当于工具提前退出
                 continue
 
             handler = TOOL_HANDLERS.get(block.name)
@@ -234,7 +246,8 @@ def agent_loop(messages: list):
         messages.append({"role": "user", "content": results})
 
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
     print("s04: Hooks - extension logic on hooks, loop stays clean")
     print("Enter a question, press Enter to send. Type q to quit.\n")
 
@@ -253,3 +266,8 @@ if __name__ == "__main__":
             if getattr(block, "type", None) == "text":
                 print(block.text)
         print()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()

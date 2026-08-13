@@ -145,5 +145,37 @@ Agent 能计划了。但如果一个任务太大，比如"重构整个认证模�
 
 s06 Subagent → 把大任务拆成子任务，每个子任务派一个独立的 Agent。它们有自己的干净上下文，不会互相污染。
 
+<details>
+<summary>深入 CC 源码</summary>
+
+CC 中有两套任务系统并存（`tasks.ts:133-139`）：
+
+- **TodoWrite（V1）**：一个简单的列表工具，数据在内存 AppState 中维护（`TodoWriteTool.ts:65-103`）。教学版也保存在进程内存里，退出后清空
+- **Task System（V2 = s10）**：文件持久化、依赖图、并发锁、ownership
+
+切换由 `isTodoV2Enabled()` 控制。当前源码的实现逻辑：交互式会话中 V2 默认启用，非交互式会话（SDK）中 V1 默认启用；设置 `CLAUDE_CODE_ENABLE_TASKS` 环境变量可强制启用 V2。注意源码注释 "Force-enable tasks in non-interactive mode" 描述的是 env var 路径的用途，和默认分支的返回值语义不同，阅读时需区分。
+
+教学版省略了真实源码中的 `activeForm` 字段（`utils/todo/types.ts:8-15`）。CC 用它给 UI spinner 展示"正在做什么"，教学版只有终端输出，不需要这个字段。
+
+教学版的 nag reminder（3 轮未更新就注入提醒）是教学机制。CC 源码中没有固定的"3 轮"逻辑，更接近的是 `TodoWriteTool.ts:72-107` 中当 3 个以上 todo 全部完成但没有 verification 项时，追加 verification nudge。
+
+
+所谓 **verification 项**，指 todo 列表里用来核验前面工作是否真的做对了的条目，而不是产出新东西的条目：
+
+| 类型 | 例子 |
+|------|------|
+| 执行项 | 「给 hello.py 加类型注解」「新建 utils.py」 |
+| verification 项 | 「跑 pytest 确认全绿」「跑 ruff 检查风格」「重新读一遍改动确认没漏」 |
+
+动机很实际：LLM 有个惯性——把每个 todo 标成 `completed` 就宣布收工，但从没真正跑过测试。verification nudge 就是在"你把 3 个以上任务全标完了，可列表里一条核验步骤都没有"时追加一句提示，逼它补一步自检再收尾。教学版的 todo 只有 `content` + `status` 两个字段，没有任何区分这两类条目的手段，所以换成了更简单的轮数计数器。
+
+Task System 相比 TodoWrite 的核心增量：
+- 文件持久化（Claude 配置目录下 `tasks/{taskListId}/{taskId}.json`）而非内存列表
+- `blockedBy` 依赖图而非平铺列表
+- `proper-lockfile` 并发安全而非无锁
+- 四个独立工具（Create/Get/Update/List）而非一个
+- TaskCreated / TaskCompleted hooks（`TaskCreateTool.ts:80-129`、`TaskUpdateTool.ts:231-260`）供外部系统集成
+
+</details>
 
 <!-- translation-sync: zh@v1, en@v1, ja@v1 -->

@@ -31,7 +31,18 @@ Builds on s02 (multi-tool). Usage:
     Needs: pip install anthropic python-dotenv + ANTHROPIC_API_KEY in .env
 """
 
-import os
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import subprocess
 from pathlib import Path
 
@@ -189,6 +200,7 @@ def check_permission(block) -> bool:
 
 # -- Agent loop: same as s02, with check_permission() inserted --
 
+@mlflow.trace
 def agent_loop(messages: list):
     while True:
         response = client.messages.create(
@@ -221,7 +233,8 @@ def agent_loop(messages: list):
         messages.append({"role": "user", "content": results})
 
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
     print("s03: Permission")
     print("Enter a question, press Enter to send. Type q to quit.\n")
 
@@ -239,3 +252,8 @@ if __name__ == "__main__":
             if getattr(block, "type", None) == "text":
                 print(block.text)
         print()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()
