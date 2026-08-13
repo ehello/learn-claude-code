@@ -101,6 +101,8 @@ python s06_subagent/code.py
 
 观察重点：是否出现 `[Subagent started]` / `[Subagent done]`？子 Agent 的工具调用是否以 `[sub] ...` 输出？父 Agent 是否只接收到 `task` 返回的最终文本？
 
+答案：都为"是"
+
 ---
 
 ## 接下来
@@ -132,16 +134,36 @@ s07 Skill Loading → 技能按需注入，不在 system prompt 里堆文档。�
 
 ### 三、Context Isolation 的精确粒度
 
-`createSubagentContext()`（`forkedAgent.ts:345-462`）创建子 Agent 的 `ToolUseContext`：
+先说清楚 `ToolUseContext` 是什么。
 
-| 字段 | 行为 |
-|------|------|
-| `abortController` | 新的 child controller，父 abort 向下传播 |
-| `setAppState` | 默认 no-op；但 sync agent 通过 `shareSetAppState` 共享（`runAgent.ts:697-714`） |
-| `readFileState` | **从父克隆**（避免重复读相同文件） |
-| `queryTracking` | 新 chainId，`depth = parentDepth + 1` |
+模型返回 `tool_use` 后，宿主要真的去执行这个工具。执行时，工具函数除了模型给的参数（`block.input`），还需要一堆**环境性的东西**：这次执行能不能被取消、输出往哪个界面写、哪些文件已经读过、这次调用属于哪条链路第几层。CC 把这些打包成一个对象，统一传给每个工具实现，这个对象就是 `ToolUseContext`——可以理解为「工具执行时的宿主运行时环境」。
 
-子 Agent 不是完全隔离的：文件读取状态是共享的。UI 和通知的隔离程度取决于执行路径（sync/async/fork/teammate 各不同）。
+于是问题来了：spawn 子 Agent 时，这份环境怎么给？教学版说"子 Agent 有全新的 messages[]，所以是隔离的"，但 messages[] 干净不等于环境也干净。"隔离"不是一个开关。
+
+`createSubagentContext()`（`forkedAgent.ts:345-462`）就是在造这份环境。它不是简单地"复制父的"或"全部清空"，而是逐字段决定：哪些新建、哪些克隆、哪些共享。
+
+下面表格里的字段，全都是**子 Agent 那个 `ToolUseContext` 对象的属性**——也就是 `createSubagentContext()` 返回值上的 key。父 Agent 有一个同类型的 context，子 Agent 也有一个；两者是两个不同的对象，差别就在这几个字段各自怎么来的。粗略地说：
+
+```
+父 Agent 的 ToolUseContext          子 Agent 的 ToolUseContext
++--------------------------+        +--------------------------+
+| abortController          | -----> | abortController  新建(挂到父下面) |
+| setAppState              |   X    | setAppState      no-op / 共享     |
+| readFileState            | =copy=>| readFileState    克隆快照         |
+| queryTracking            | -----> | queryTracking    新 chainId, depth+1 |
++--------------------------+        +--------------------------+
+```
+
+所以隔离是**按字段**发生的：
+
+| `ToolUseContext` 字段 | 子 Agent 侧的行为 | 为什么这么设计 |
+|------|------|---------------|
+| `abortController` | 新建一个 child controller，父 abort 向下传播 | 子 Agent 要能被单独取消（超时/自己出错），但用户在父终端按 Ctrl-C 时，整棵子树必须一起停，不能留孤儿任务 |
+| `setAppState` | 默认 no-op；sync agent 通过 `shareSetAppState` 共享（`runAgent.ts:697-714`） | 这是改动终端 UI 状态的入口。后台跑的子 Agent 若直接写 UI，输出会和父 Agent 的交互串在一起，所以默认丢弃；同步子 Agent 反正父 Agent 正阻塞等着，让它直接往同一个界面写反而更好 |
+| `readFileState` | **从父克隆**（spawn 那一刻的快照，不是共享引用，之后双方的读取记录互不回写） | 记录"哪些文件读过、内容与 mtime"。克隆过来，子 Agent 不必把父刚读过的文件再读一遍（省 token），也能沿用"改文件前必须先读过"这条校验。代价是父 Agent 看不到子 Agent 后来读了什么——子 Agent 改完文件，父 Agent 往往要自己重读一次才能编辑 |
+| `queryTracking` | 新的 chainId，`depth = parentDepth + 1` | 用于遥测与递归深度限制：新 chainId 让这条子链路的调用可被单独归因，depth+1 使嵌套层数可判断、能卡住无限套娃 |
+
+结论：子 Agent 不是完全隔离的。真正干净隔离的只有 messages[]（对话历史），文件读取状态是从父继承的，取消信号是向下打通的。UI 和通知的隔离程度还取决于走哪条执行路径——sync / async / fork / teammate 四种各不相同。
 
 ### 四、递归 Fork 防护
 
