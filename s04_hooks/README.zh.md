@@ -267,7 +267,7 @@ CC 的 `HookResult`（`types/hooks.ts:260-275`）有 14 个字段，以下是常
 
 这是 CC 权限系统最重要的安全设计（`toolHooks.ts:325-331`）：**hook 返回 allow 时，仍然要检查 settings.json 的 deny/ask 规则**。即使用户的 hook 脚本说"允许"，如果在 settings.json 中禁用了这个工具，操作仍然会被阻止。换句话说：hook 只能收紧权限，不能放宽。
 
-具体怎么检查，参见 [s03 README 的「生产版的验证阶段」](../s03_permission/README.md#二生产版的验证阶段)：PreToolUse hooks 是阶段 4，而 settings.json 规则生效的地方是阶段 6 的 `hasPermissionsToUseToolInner()`。hook 返回 `deny` 能直接短路终止，返回 `allow` 则只是「不反对」，流程仍会继续走到阶段 6 接受裁决。
+具体怎么检查，参见 [s03 README 的「生产版的验证阶段」](../s03_permission/README.zh.md#二生产版的验证阶段)：PreToolUse hooks 是阶段 4，而 settings.json 规则生效的地方是阶段 6 的 `hasPermissionsToUseToolInner()`。hook 返回 `deny` 能直接短路终止，返回 `allow` 则只是「不反对」，流程仍会继续走到阶段 6 接受裁决。
 
 教学版没有这个层次，只把 PreToolUse 的非 None 返回值解释为阻止本次工具执行。这在教学场景中够了，但在生产环境中会形成安全漏洞。
 
