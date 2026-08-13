@@ -161,6 +161,50 @@ CC 的 SKILL.md YAML frontmatter 由 `parseSkillFrontmatterFields()` 解析（`l
 1. **Catalog（启动时）**：`getSkillDirCommands()` 扫描目录 → 注册为 `Command` 对象，只包含元数据。`getSkillListingAttachments()` 把技能列表格式化为附件，预算为上下文窗口的 ~1%（上限 8000 字符）。
 2. **Load（调用时）**：模型调 `Skill` 工具（输入字段是 `skill` + 可选 `args`，教学版用 `name`）→ `getPromptForCommand()` 展开完整 SKILL.md 内容 → `SkillTool` 返回的 tool_result 展示文本只是 `"Launching skill: {name}"`，真正的技能内容通过 `newMessages` 注入对话。教学版把两者合并为"通过 tool_result 注入"是一种简化；加载后的 SKILL.md 仍可作为指引，帮助模型后续通过现有 file/bash 工具访问相关资源。
 
+```json
+`system` + `tools`
+
+agent_loop
+    { "role": "user", "content": [
+        { "type": "text", "text": "..." }
+    ] }  // content 也可直接用字符串 "..."
+
+
+    { "role": "assistant", "content": [
+        { "type": "thinking", "thinking": "..." },  // 仅在开启 extended thinking 时存在
+        { "type": "text", "text": "..." },          // 模型可能输出也可能不输出，调用工具前给用户的进度提示
+        { "type": "tool_use", "id": "tool_use_xxx", "name": "...", "input": { } }
+    ] }  // 顺序固定：thinking → text → tool_use；本轮 stop_reason = "tool_use"
+
+    { "role": "user", "content": [ //role 仍是 "user"（对应 OpenAI API 里的 "tool" 角色）
+        { "type": "tool_result", "tool_use_id": "tool_use_xxx", "content": "..." }
+    ] }
+
+    { "role": "user", "content": [
+        { "type": "text", "text": "..." }
+    ] }  // 可选：newMessages 注入，工具在自己的 tool_result 之后追加的额外消息
+
+
+    { "role": "assistant", "content": [
+        { "type": "thinking", "thinking": "..." },  // 仅在开启 extended thinking 时存在
+        { "type": "text", "text": "..." }
+    ] }  // content 也可直接用字符串 "..."；本轮 stop_reason = "end_turn"
+
+agent_loop
+    ...
+```
+
+**newMessages 注入**
+
+`tool_result` 必须紧跟对应的 `tool_use`，且一个 `tool_use` 只能配一条 `tool_result`。所以工具想往对话里放更多内容时，只能在 `tool_result` 之后再追加独立的消息——CC 里这个机制叫 `newMessages`。
+
+典型例子是 `Skill` 工具加载技能：`tool_result` 里只有一行 `"Launching skill: {name}"`，完整的 `SKILL.md` 正文由 `newMessages` 作为下一条 user 消息注入。分开而不是合并进 `tool_result`，是因为两者性质不同：
+
+- `tool_result` 是"工具返回的数据"，独立 user 消息（通常再包一层 `<system-reminder>`）是"指令"，模型对后者的遵循度更高；
+- `tool_result` 受工具输出长度上限约束，也是上下文压缩时最先被裁剪的部分（见 s08），而技能指令需要在后续多轮持续生效；
+- 一条 `tool_result` 装不下多条消息，而技能可能同时带附件、文件内容和 args 展开结果。
+
+
 ### 教学版的简化是刻意的
 
 - 多文件多来源 → 1 个 `skills/` 目录：足以展示两级加载的核心概念
