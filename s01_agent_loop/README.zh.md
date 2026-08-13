@@ -166,4 +166,42 @@ let needsFollowUp = false
 
 </details>
 
+<details>
+<summary>二、State 对象 10 字段（教学版只用 messages）</summary>
+
+| # | 字段 | 用途 | 对应章节 |
+|---|------|------|---------|
+| 1 | `messages` | 当前迭代的消息数组 | s01 |
+| 2 | `toolUseContext` | 工具、信号、权限上下文 | s02 |
+| 3 | `autoCompactTracking` | 压缩状态追踪 | s08 |
+| 4 | `maxOutputTokensRecoveryCount` | token 恢复尝试次数（上限 3） | s11 |
+| 5 | `hasAttemptedReactiveCompact` | 本轮是否已尝试响应式压缩 | s08 |
+| 6 | `maxOutputTokensOverride` | 8K→64K 的升级覆盖 | s11 |
+| 7 | `pendingToolUseSummary` | 后台 Haiku 生成的 tool use 摘要 | s08 |
+| 8 | `stopHookActive` | 停止钩子是否产生阻塞错误 | s04 |
+| 9 | `turnCount` | 轮次计数（maxTurns 检查） | s01 |
+| 10 | `transition` | 上一次继续原因 | s11 |
+
+> 注：`taskBudgetRemaining`（`query.ts:291`）是 loop-local 局部变量，不在 State 上。源码注释明确写了 "Loop-local (not on State)"。
+
+</details>
+
+<details>
+<summary>三、多条退出和继续路径</summary>
+
+教学版只有 1 条退出路径（模型不调工具就结束）。生产版有多条退出和继续路径，覆盖 blocking limit、prompt too long、model error、abort、hook stop、max turns、token budget continuation、reactive compact retry 等场景。每种场景都有对应的恢复或退出策略。
+
+</details>
+
+<details>
+<summary>四、流式工具执行和 QueryEngine</summary>
+
+CC 的 `StreamingToolExecutor`（`query.ts:561`）让工具在模型还在生成时就开始并行执行（根据工具是否 concurrency-safe 决定并发或独占）。`QueryEngine.ts` 额外加了费用超限、结构化输出验证失败等保护。教学版不实现这些——目标是概念清晰，不是性能极致。
+
+</details>
+
+**一句话**：1729 行的 query.ts 核心就是 30 行 `while True`。所有复杂字段和退出路径都是保护机制。先理解核心循环，后面的一切自然展开。
+
+</details>
+
 <!-- translation-sync: zh@v1, en@v0, ja@v0 -->
