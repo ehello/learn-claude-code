@@ -357,7 +357,11 @@ def build_system(relevant_memories: str = "") -> str:
         ),
     ]
     if index:
-        sections.append(f"Memory catalog:\n{index}")
+        sections.append(
+            f"Memory catalog (files live in {MEMORY_DIR.relative_to(WORKDIR)}/):\n{index}\n\n"
+            "Use read_file('.memory/<filename>') to load any catalog entry "
+            "not already provided below."
+        )
     if relevant_memories:
         sections.append(f"Relevant memory records:\n{relevant_memories}")
     return "\n\n".join(sections)
