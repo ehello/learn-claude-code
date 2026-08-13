@@ -210,10 +210,13 @@ tool_result_budget
 
 ## API 拒绝后的补救
 
-字符数只能估算模型实际使用的 token。API 仍可能返回 `prompt_too_long`。`reactive_compact` 会保存 transcript，总结较早历史，并保留最近 5 条消息：
+字符数只能估算模型实际使用的 token。API 仍可能返回 `prompt_too_long`。`reactive_compact` 会保存 transcript，总结较早历史，并保留最近 k 条消息（k≥5，切点同样不落在一轮工具调用的中间）：
 
 ```python
 tail_start = max(0, len(messages) - self.KEEP_RECENT_MESSAGES)
+
+# 尾部前推：若尾部第一条是 tool_result，说明发起它的 tool_use 被切在了外面，
+# tail_start 往前挪一条，把那次调用一起保留（于是 k 可能 >5）
 if (tail_start > 0
         and self.is_tool_result(messages[tail_start])
         and self.has_tool_use(messages[tail_start - 1])):
@@ -226,7 +229,7 @@ message = self.summary_message(
 messages = [message, *messages[tail_start:]] if tail_start else [message]
 ```
 
-切点同样会避开工具调用与结果之间的边界，当前用户请求仍由 `active_request` 明确传入。`MAX_REACTIVE_RETRIES = 1` 将补救限制为一次；再次收到同类错误时，异常会继续向外抛出。
+当前用户请求仍由 `active_request` 明确传入。`MAX_REACTIVE_RETRIES = 1` 将补救限制为一次；再次收到同类错误时，异常会继续向外抛出。
 
 
 ## 放回 Agent Loop
