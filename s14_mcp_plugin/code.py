@@ -24,6 +24,15 @@ Need: pip install anthropic python-dotenv + .env with ANTHROPIC_API_KEY
 
 import glob
 import os
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import re
 import subprocess
 from pathlib import Path
@@ -464,6 +473,7 @@ def execute_tool(block, handlers: dict[str, callable]) -> str:
 
 # -- Agent loop with a dynamic tool pool --
 
+@mlflow.trace
 def agent_loop(messages: list):
     while True:
         try:
@@ -506,7 +516,8 @@ def agent_loop(messages: list):
         messages.append({"role": "user", "content": results})
 
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
     print("s14: MCP tools")
     print("Enter a question, press Enter to send. Type q to quit.\n")
     history = []
@@ -527,3 +538,8 @@ if __name__ == "__main__":
             elif isinstance(block, dict) and block.get("type") == "text":
                 print(block.get("text", ""))
         print()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()

@@ -16,6 +16,15 @@ s12_cron_scheduler.py - Cron Scheduler
 import glob
 import json
 import os
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import secrets
 import subprocess
 import threading
@@ -626,6 +635,7 @@ def cron_scheduler_loop(stop_event: threading.Event = RUNTIME_STOP):
         poll_due_jobs(datetime.now())
 
 
+@mlflow.trace
 def agent_loop(messages: list, context: dict | None = None):
     fired = consume_cron_queue()
     scheduled_start = len(messages)
@@ -750,7 +760,8 @@ def stop_runtime_threads():
         runtime_started = False
 
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
     print("s12: Cron Scheduler - run prompts on a local schedule")
     print("Enter a question, press Enter to send. Type q to quit.\n")
     start_runtime_threads()
@@ -766,3 +777,8 @@ if __name__ == "__main__":
                 run_agent_turn_locked(query)
     finally:
         stop_runtime_threads()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()

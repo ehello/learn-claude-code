@@ -14,6 +14,15 @@ s11_background_tasks.py - Background Tasks
 import atexit
 import glob
 import os
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import signal
 import subprocess
 import threading
@@ -445,6 +454,7 @@ def execute_tool(block) -> str:
 
 # -- Agent loop --
 
+@mlflow.trace
 def agent_loop(messages: list):
     while True:
         inject_background_results(messages)
@@ -477,7 +487,8 @@ def agent_loop(messages: list):
         messages.append({"role": "user", "content": results})
 
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
     print("s11: Background Tasks - explicit background Bash execution")
     print("Enter a question, press Enter to send. Type q to quit.\n")
 
@@ -496,3 +507,8 @@ if __name__ == "__main__":
             if getattr(block, "type", None) == "text":
                 print(block.text)
         print()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()

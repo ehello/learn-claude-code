@@ -24,6 +24,15 @@ import hashlib
 import importlib.util
 import json
 import os
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import re
 import secrets
 import sys
@@ -741,6 +750,7 @@ def serialize_task(task):
     }
 
 
+@mlflow.trace
 async def run_workflow(name, args=None, resume_from_run_id=None):
     """Model-facing adapter: resolve trusted code from the host registry."""
     if not isinstance(name, str):
@@ -833,6 +843,7 @@ async def run_demo(argv):
           f"tokens={usage['tokens']}  journal=.runtime/{task['runId']}.journal.jsonl")
 
 
+@mlflow.trace
 def run_cli():
     """Run the cumulative s15 host with Workflow added to its tool pool."""
     host = load_integrated_host()
@@ -867,8 +878,14 @@ def run_cli():
         print()
 
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
     if sys.argv[1:] and sys.argv[1] in {"demo", "resume"}:
         asyncio.run(run_demo(sys.argv[1:]))
     else:
         run_cli()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()

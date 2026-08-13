@@ -24,6 +24,15 @@ import fcntl
 import importlib.util
 import json
 import os
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import random
 import re
 import secrets
@@ -2873,6 +2882,7 @@ def call_llm(messages: list, context: dict, tools: list,
         state)
 
 
+@mlflow.trace
 def agent_loop(messages: list, context: dict, active_request: str):
     global rounds_since_todo
     tools, handlers = assemble_tool_pool()
@@ -3033,7 +3043,9 @@ def async_event_loop(history: list, context: dict, session_state: dict):
             print_turn_assistants(history, turn_start)
 
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
+    global CLI_ACTIVE
     CLI_ACTIVE = True
     start_runtime_services()
     print("s15: integrated harness")
@@ -3059,3 +3071,8 @@ if __name__ == "__main__":
             context = update_context(context, history)
             print_turn_assistants(history, turn_start)
         print()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()

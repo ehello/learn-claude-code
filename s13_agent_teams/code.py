@@ -23,6 +23,15 @@ Need: pip install anthropic python-dotenv + .env with ANTHROPIC_API_KEY
 import fcntl
 import json
 import os
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import random
 import re
 import secrets
@@ -1687,6 +1696,7 @@ def execute_tool(block) -> str:
 
 # -- Agent Loop --
 
+@mlflow.trace
 def agent_loop(messages: list):
     while True:
         try:
@@ -1758,7 +1768,8 @@ def wait_for_cli_event() -> tuple[str, str | None]:
             return "user", line.rstrip("\n")
 
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
     print("s13: agent teams")
     print("Enter a question, press Enter to send. Type q to quit.\n")
     history = []
@@ -1792,3 +1803,8 @@ if __name__ == "__main__":
             print("[all teammates shut down]")
             had_teammates = False
         print()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()

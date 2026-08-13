@@ -33,6 +33,15 @@ s08_context_compact.py - Context Compact
 import glob
 import json
 import os
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import re
 import subprocess
 import uuid
@@ -411,6 +420,7 @@ COMPACTOR = ContextCompactor(client, MODEL, TRANSCRIPT_DIR, TOOL_RESULTS_DIR)
 MAX_REACTIVE_RETRIES = 1
 
 
+@mlflow.trace
 def agent_loop(messages: list, active_request: str):
     reactive_retries = 0
     while True:
@@ -459,7 +469,8 @@ def agent_loop(messages: list, active_request: str):
             messages[:] = COMPACTOR.compact_history(messages, active_request)
 
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
     print("s08: Context Compact - archive, reduce, then summarize")
     print("Enter a question, press Enter to send. Type q to quit.\n")
     history = []
@@ -477,3 +488,8 @@ if __name__ == "__main__":
             if getattr(block, "type", None) == "text":
                 print(block.text)
         print()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()

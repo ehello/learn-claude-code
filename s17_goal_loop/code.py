@@ -31,6 +31,15 @@ import asyncio
 import glob
 import json
 import os
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import subprocess
 import sys
 import time
@@ -662,6 +671,7 @@ class AgentSession:
         self.goal.begin_query()
         return await self._run_query()
 
+    @mlflow.trace
     async def _run_query(self) -> SessionResult:
         turns = 0
         while True:
@@ -846,6 +856,7 @@ def make_live_session(workdir: Path) -> AgentSession:
     )
 
 
+@mlflow.trace
 async def main(argv: list[str]) -> None:
     session = make_live_session(Path.cwd())
     if argv:
@@ -876,7 +887,8 @@ async def main(argv: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    try:
-        asyncio.run(main(sys.argv[1:]))
-    except (GoalError, ValueError) as error:
-        raise SystemExit(f"error: {error}") from error
+    with mlflow.start_run():
+        try:
+            asyncio.run(main(sys.argv[1:]))
+        except (GoalError, ValueError) as error:
+            raise SystemExit(f"error: {error}") from error

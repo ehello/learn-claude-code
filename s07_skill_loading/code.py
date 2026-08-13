@@ -20,6 +20,15 @@ The model loads the full SKILL.md only when it calls load_skill.
 """
 
 import os
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import subprocess
 from pathlib import Path
 
@@ -307,6 +316,7 @@ def execute_tool(block) -> str:
     return str(output)
 
 
+@mlflow.trace
 def agent_loop(messages: list):
     while True:
         response = client.messages.create(
@@ -338,7 +348,8 @@ def agent_loop(messages: list):
         messages.append({"role": "user", "content": results})
 
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
     print("s07: Skill Loading - catalog first, full content on demand")
     print("Enter a question, press Enter to send. Type q to quit.\n")
 
@@ -357,3 +368,8 @@ if __name__ == "__main__":
             if getattr(block, "type", None) == "text":
                 print(block.text)
         print()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()

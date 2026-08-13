@@ -19,6 +19,15 @@ The subagent has no task tool, so it cannot delegate again.
 """
 
 import os
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import subprocess
 from pathlib import Path
 
@@ -309,6 +318,7 @@ TOOL_HANDLERS = {**BASE_HANDLERS, "task": run_subagent}
 
 # -- Parent agent loop --
 
+@mlflow.trace
 def agent_loop(messages: list):
     while True:
         response = client.messages.create(
@@ -340,7 +350,8 @@ def agent_loop(messages: list):
         messages.append({"role": "user", "content": results})
 
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
     print("s06: Subagent - fresh messages, final text returns")
     print("Enter a question, press Enter to send. Type q to quit.\n")
 
@@ -359,3 +370,8 @@ if __name__ == "__main__":
             if getattr(block, "type", None) == "text":
                 print(block.text)
         print()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()

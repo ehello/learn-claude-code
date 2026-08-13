@@ -24,6 +24,15 @@ s10_task_system.py - Task System
 import glob
 import json
 import os
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import re
 import secrets
 import subprocess
@@ -478,6 +487,7 @@ def execute_tool(block) -> str:
 
 # -- Agent loop --
 
+@mlflow.trace
 def agent_loop(messages: list):
     while True:
         response = client.messages.create(
@@ -509,7 +519,8 @@ def agent_loop(messages: list):
         messages.append({"role": "user", "content": results})
 
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
     print("s10: Task System - dependencies and task state")
     print("Enter a question, press Enter to send. Type q to quit.\n")
 
@@ -528,3 +539,8 @@ if __name__ == "__main__":
             if getattr(block, "type", None) == "text":
                 print(block.text)
         print()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()

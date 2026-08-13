@@ -11,6 +11,15 @@ s09_memory.py - Memory
 import glob
 import json
 import os
+
+import dagshub
+dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
+
+import mlflow
+mlflow.set_experiment("echarts-test")
+mlflow.openai.autolog()
+mlflow.anthropic.autolog()
+
 import re
 import subprocess
 from pathlib import Path
@@ -697,6 +706,7 @@ def execute_tool(block) -> str:
 
 # -- Agent loop --
 
+@mlflow.trace
 def agent_loop(messages: list):
     relevant_memories = load_memories(messages)
     system = build_system(relevant_memories)
@@ -735,7 +745,8 @@ def agent_loop(messages: list):
             })
         messages.append({"role": "user", "content": results})
 
-if __name__ == "__main__":
+@mlflow.trace
+def main():
     print("s09: Memory - selective knowledge across sessions")
     print("Enter a question, press Enter to send. Type q to quit.\n")
 
@@ -754,3 +765,8 @@ if __name__ == "__main__":
             if getattr(block, "type", None) == "text":
                 print(block.text)
         print()
+
+
+if __name__ == "__main__":
+    with mlflow.start_run():
+        main()
