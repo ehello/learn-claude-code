@@ -295,7 +295,8 @@ class ContextCompactor:
         path = self.tool_results_dir / f"{safe_id}.txt"
         if not path.exists():
             path.write_text(output)
-        return f"<persisted-output>\nFull output: {path}\nPreview:\n{output[:2000]}\n</persisted-output>"
+        return (f"<persisted-output>\nFull output: {path}\nLength: {len(output)} chars\n"
+                f"Preview (first 2000 chars):\n{output[:2000]}\n</persisted-output>")
 
     def tool_result_budget(self, messages: list, max_chars: int | None = None) -> list:
         if not messages:

@@ -45,7 +45,7 @@ Agent 持续工作时，读过的文件、执行过的命令和模型回复都�
 ![四步压缩管线](images/compaction-layers.svg)
 
 
-## 第一步：tool_result_budget
+## 第一步：tool_result_budget，针对 messages[-1] 里的 tool_results
 
 一次模型回复可能同时调用多个工具。执行完成后，这些 `tool_result` 会一起写进最后一条 user 消息。它们的总大小超过 `200_000` 字符时，`tool_result_budget` 从最大的结果开始处理。
 
@@ -55,7 +55,7 @@ Agent 持续工作时，读过的文件、执行过的命令和模型回复都�
 .task_outputs/tool-results/<tool_use_id>.txt
 ```
 
-上下文中保留文件路径和前 2000 个字符的预览：
+上下文中保留文件路径、完整输出的字符总数和前 2000 个字符的预览：
 
 ![大结果转存](images/layer1-budget.svg)
 
@@ -86,36 +86,49 @@ for block in ranked:
 这一步只处理最新一批工具结果。完整内容仍然可以从路径中取回，因此适合最先执行。
 
 
-## 第二步：snip_compact
+## 第二步：snip_compact，删除 messages[n:-m]
 
-消息数量超过 50 条后，`snip_compact` 先把完整历史写入 `.transcripts/`，再保留最初 3 条和最近 47 条。中间的标记会写明删去了多少条消息，以及完整记录保存在哪里。
+消息数量超过 `max_messages = 50` 后，`snip_compact` 先把完整历史写入 `.transcripts/`，再只保留两端。中间被删掉的部分用一条标记消息替代，写明删去了多少条以及完整记录保存在哪里。
+
+先定义一个术语：**一轮工具调用** = 一条 `assistant` 消息（内含一个或多个 `tool_use` 块）+ 紧随其后、承载全部对应 `tool_result` 的 `user` 消息。因为一条消息可能同时发起多个调用，所以称「一轮」而非「一次」。这几条消息是一个不可拆分的整体——切点落在它们中间，会产生两种残缺：头部切点留下有 `tool_use` 却没有对应 `tool_result` 的 assistant 消息，尾部切点留下有 `tool_result` 却找不到对应 `tool_use` 的 user 消息。两种残缺都会让下一次 API 请求被直接判定为无效。
+
+保留规则因此是「头尾各留一段，且切点不落在任何一轮工具调用的中间」：
+
+- **头部：前 n 条（n≥3）**：会话开头的目标和用户约束，删掉模型就会忘记自己在做什么。
+- **尾部：最近 m 条（m≥47）**：当前正在进行的工作现场，与下一步动作最相关。
 
 ```python
-head_end = 3
-tail_start = len(messages) - (max_messages - head_end)
+head_end = 3                                      # 头部下界：至少保留前 3 条
+tail_start = len(messages) - (max_messages - head_end)  # 尾部起点：倒数第 47 条
 
+# 头部后推：若第 3 条是 assistant(tool_use)，这一轮工具调用还没收完，
+# head_end 一直往后推，把紧随的 tool_result 全部收进来（于是 n 可能 >3）
 if self.has_tool_use(messages[head_end - 1]):
     while (head_end < tail_start
            and self.is_tool_result(messages[head_end])):
         head_end += 1
 
+# 尾部前推：若尾部第一条是 tool_result，说明发起它的 tool_use 被切在了外面，
+# tail_start 往前挪一条，把那次调用一起保留（于是 m 可能 >47）
 if (tail_start > 0
         and self.is_tool_result(messages[tail_start])
         and self.has_tool_use(messages[tail_start - 1])):
     tail_start -= 1
 
 transcript = self.write_transcript(messages)
+
+# 中间 [head_end, tail_start) 区间被这条标记消息替代
 marker = {"role": "user", "content":
           f"[{tail_start - head_end} messages archived at {transcript}]"}
 messages = [*messages[:head_end], marker, *messages[tail_start:]]
 ```
 
-切点需要保护 `assistant(tool_use)` 和 `user(tool_result)` 的配对关系。孤立的工具结果缺少对应调用，下一次 API 请求会被判定为无效。
+代码里还有一个前文没提的边界检查：`head_end >= tail_start` 时直接返回原消息——两端经过修正后撑到重叠，说明这批历史里没有可安全裁剪的中间段，这一轮就放弃裁剪。
 
 这一步控制消息数量，但保留下来的旧消息仍可能包含很长的工具结果。
 
 
-## 第三步：micro_compact
+## 第三步：micro_compact，针对所有 messages 的 tool_results[:-3]
 
 `micro_compact` 收集当前历史里的全部 `tool_result`。最近 3 条保持完整，更早且超过 120 个字符的结果会缩短。已经转存的结果保留文件路径，其他结果只留下占位符：
 
