@@ -43,12 +43,12 @@ s03 的循环和权限逻辑完全保留。唯一的变动是把 `check_permissi
 
 四个事件，覆盖一个完整的 agent cycle：
 
-| 事件 | 触发时机 | 典型用途 |
-|------|---------|---------|
-| UserPromptSubmit | 用户输入提交后、进入 LLM 前 | 输入验证、注入上下文 |
-| PreToolUse | 工具执行前 | 权限检查、日志记录 |
-| PostToolUse | 工具执行后 | 副作用（自动 git add 等）、输出检查 |
-| Stop | 循环即将退出时 | 收尾清理、决定是否继续循环 |
+| 事件 | 触发时机 | 典型用途 | 本章 code.py 实际挂载的 hook |
+|------|---------|---------|------------------------------|
+| UserPromptSubmit | 用户输入提交后、进入 LLM 前 | 输入验证、注入上下文 | `context_inject_hook`（打印当前工作目录） |
+| PreToolUse | 工具执行前 | 权限检查、日志记录 | `permission_hook`（deny list / 破坏性命令确认 / 越界路径检查）<br> `log_hook`（记录工具调用） |
+| PostToolUse | 工具执行后 | 副作用（自动 git add 等）、输出检查 | `large_output_hook`（输出 >100KB 时告警） |
+| Stop | 循环即将退出时 | 收尾清理（CC 还支持强制续跑） | `summary_hook`（统计本次会话工具调用数） |
 
 扩展通过 `register_hook()` 添加，循环只调用 `trigger_hooks()`。
 
