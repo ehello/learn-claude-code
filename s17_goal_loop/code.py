@@ -25,6 +25,8 @@ Test doubles belong in tests only.
                               return
 """
 
+from __future__ import annotations
+
 import os
 import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,8 +39,6 @@ import mlflow
 mlflow.set_experiment("echarts-test")
 mlflow.openai.autolog()
 mlflow.anthropic.autolog()
-
-from __future__ import annotations
 
 import asyncio
 import glob
@@ -227,6 +227,7 @@ class PromptGoalEvaluator:
         self.model = model
         self.max_tokens = max_tokens
 
+    @mlflow.trace
     async def evaluate(
         self, condition: str, messages: list[dict[str, Any]]
     ) -> GoalEvaluation:
@@ -234,6 +235,7 @@ class PromptGoalEvaluator:
             self._evaluate_sync, condition, messages
         )
 
+    @mlflow.trace
     def _evaluate_sync(
         self, condition: str, messages: list[dict[str, Any]]
     ) -> GoalEvaluation:
@@ -356,6 +358,7 @@ class GoalController:
             lines.append(f"Last reason: {self.active.last_reason}")
         return "\n".join(lines)
 
+    @mlflow.trace
     async def evaluate_after_turn(
         self,
         messages: list[dict[str, Any]],
@@ -572,6 +575,7 @@ class AgentSession:
         self.register_hook("UserPromptSubmit", self._context_hook)
         self.register_hook("Stop", self._summary_hook)
 
+    @mlflow.trace
     async def submit(self, text: str) -> SessionResult:
         stripped = text.strip()
         if stripped == "/goal":
@@ -659,6 +663,7 @@ class AgentSession:
         print(f"[hook] Stop: session used {tool_count} tool calls")
         return None
 
+    @mlflow.trace
     async def submit_background_result(self, text: str) -> SessionResult:
         """Resume an active goal after the host receives background output."""
 

@@ -1342,6 +1342,7 @@ def spawn_teammate_thread(name: str, role: str, prompt: str,
                 "content": f"[Message from {msg['from']}] {msg['content']}"})
         return False
 
+    @mlflow.trace
     def run_loop():
         def current_cwd() -> tuple[Path | None, str | None]:
             if name not in teammate_assignments:
@@ -1823,6 +1824,7 @@ def has_tool_use(content) -> bool:
                for block in content)
 
 
+@mlflow.trace
 def spawn_subagent(description: str) -> str:
     messages = [{"role": "user", "content": description}]
     for _ in range(30):
@@ -1971,6 +1973,7 @@ def write_transcript(messages: list) -> Path:
     return path
 
 
+@mlflow.trace
 def summarize_history(messages: list) -> str:
     conversation = json.dumps(messages, default=str)[:80000]
     handoff_system = (
@@ -1988,6 +1991,7 @@ def summarize_history(messages: list) -> str:
     return extract_text(response.content) or "(empty summary)"
 
 
+@mlflow.trace
 def compact_history(messages: list, active_request: str) -> list:
     transcript = write_transcript(messages)
     print(f"  \033[36m[compact] transcript saved: {transcript}\033[0m")
@@ -2000,6 +2004,7 @@ def compact_history(messages: list, active_request: str) -> list:
              f"{reference}"}]
 
 
+@mlflow.trace
 def reactive_compact(messages: list, active_request: str) -> list:
     transcript = write_transcript(messages)
     print(f"  \033[31m[reactive compact] transcript saved: {transcript}\033[0m")
@@ -2848,6 +2853,7 @@ rounds_since_todo = 0
 agent_lock = threading.Lock()
 
 
+@mlflow.trace
 def prepare_context(messages: list, active_request: str) -> list:
     # Every LLM turn enters through the same context budget pipeline.
     messages[:] = tool_result_budget(messages)
@@ -2874,6 +2880,7 @@ def inject_background_notifications(messages: list):
             {"type": "text", "text": note} for note in notes]})
 
 
+@mlflow.trace
 def call_llm(messages: list, context: dict, tools: list,
              state: RecoveryState, max_tokens: int):
     system = assemble_system_prompt(context)

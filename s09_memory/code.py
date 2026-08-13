@@ -289,6 +289,7 @@ def keyword_memory_selection(
     ranked.sort(key=lambda item: (-item[0], item[1]))
     return [filename for _, filename in ranked[:max_items]]
 
+@mlflow.trace
 def select_relevant_memories(messages: list, max_items: int = 5) -> list[str]:
     records = list_memory_files()
     query = recent_user_text(messages)
@@ -328,6 +329,7 @@ def select_relevant_memories(messages: list, max_items: int = 5) -> list[str]:
     except Exception:
         return keyword_memory_selection(records, query, max_items)
 
+@mlflow.trace
 def load_memories(messages: list) -> str:
     loaded = []
     remaining = RECALL_CHAR_LIMIT
@@ -395,6 +397,7 @@ def validate_memory_record(
         validated["scope"] = scope
     return validated
 
+@mlflow.trace
 def extract_memories(messages: list) -> int:
     dialogue = dialogue_text(messages)
     if not dialogue:
@@ -459,6 +462,7 @@ def extract_memories(messages: list) -> int:
         print(f"\n\033[33m[Memory extraction skipped: {error}]\033[0m")
         return 0
 
+@mlflow.trace
 def consolidate_memories() -> int:
     records = list_memory_files()
     if len(records) < CONSOLIDATE_THRESHOLD:

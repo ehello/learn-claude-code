@@ -295,6 +295,7 @@ class AnthropicAgentRunner:
         self.client = client
         self.model = model
 
+    @mlflow.trace
     def run(self, prompt, schema=None, label=None):
         request = prompt
         if schema is not None:
@@ -466,6 +467,7 @@ class ExecutionState:
         """Emit a workflow_log progress line."""
         self.task.progress_event("workflow_log", message=message)
 
+    @mlflow.trace
     async def agent(self, prompt, schema=None, label=None, phase=None):
         """Spawn one subagent. With a schema, force StructuredOutput + validate
         (retry once). On resume, a cached key short-circuits the run."""
@@ -553,6 +555,7 @@ class WorkflowTool:
     events while executing the script. It returns the result and task state and
     supports resume."""
 
+    @mlflow.trace
     async def call(self, meta, script_fn, args=None, resume_from_run_id=None):
         validate_meta(meta)
         check_permission(meta)
@@ -782,6 +785,7 @@ WORKFLOW_HANDLERS = {"Workflow": run_workflow}
 INHERITS_TOOLS_FROM = "s15"
 
 
+@mlflow.trace
 def run_workflow_sync(**tool_input):
     """Bridge the synchronous host dispatcher to the async workflow runtime."""
     try:

@@ -709,6 +709,7 @@ def print_latest_assistant_text(messages: list):
         return
 
 
+@mlflow.trace
 def run_agent_turn_locked(user_query: str | None = None):
     if user_query is not None:
         trigger_hooks("UserPromptSubmit", user_query)
@@ -718,6 +719,7 @@ def run_agent_turn_locked(user_query: str | None = None):
     print()
 
 
+@mlflow.trace
 def queue_processor_loop(stop_event: threading.Event = RUNTIME_STOP):
     while not stop_event.wait(0.2):
         if not has_cron_queue() or not agent_lock.acquire(blocking=False):

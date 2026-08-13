@@ -1212,6 +1212,7 @@ class TeammateRuntime:
                                   "content": "\n".join(work_messages)})
         return False
 
+    @mlflow.trace
     def work(self) -> str:
         """Run one model turn. Return continue, idle, or stop."""
         if self.handle_inbox(BUS.read_inbox(self.name)):
@@ -1288,6 +1289,7 @@ class TeammateRuntime:
             print(f"  [idle] {self.name} claimed {task.id}: {task.subject}")
             return True
 
+    @mlflow.trace
     def run(self):
         try:
             state = "continue"

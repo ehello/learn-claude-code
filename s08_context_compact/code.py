@@ -368,7 +368,7 @@ class ContextCompactor:
         return (conversation[:head]
                 + "\n...[middle omitted; full transcript is on disk]...\n"
                 + conversation[-tail:])
-
+    @mlflow.trace
     def summarize_history(self, messages: list) -> str:
         response = self.client.messages.create(
             model=self.model,
@@ -392,12 +392,14 @@ class ContextCompactor:
             f"Full transcript: {transcript}"
         )}
 
+    @mlflow.trace
     def compact_history(self, messages: list, active_request: str) -> list:
         transcript = self.write_transcript(messages)
         print(f"[transcript saved: {transcript}]")
         summary = self.summarize_history(messages)
         return [self.summary_message("Compacted", active_request, summary, transcript)]
 
+    @mlflow.trace
     def reactive_compact(self, messages: list, active_request: str) -> list:
         transcript = self.write_transcript(messages)
         print(f"[transcript saved: {transcript}]")
@@ -410,6 +412,7 @@ class ContextCompactor:
         message = self.summary_message("Reactive compact", active_request, summary, transcript)
         return [message, *messages[tail_start:]] if tail_start else [message]
 
+    @mlflow.trace
     def prepare(self, messages: list, active_request: str) -> list:
         messages = self.tool_result_budget(messages)
         messages = self.snip_compact(messages)
