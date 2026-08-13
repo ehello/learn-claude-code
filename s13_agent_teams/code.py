@@ -20,9 +20,11 @@ Need: pip install anthropic python-dotenv + .env with ANTHROPIC_API_KEY
     .worktrees/   optional task-bound working directories
 """
 
-import fcntl
-import json
+
 import os
+import sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
 
 import dagshub
 dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
@@ -32,12 +34,14 @@ mlflow.set_experiment("echarts-test")
 mlflow.openai.autolog()
 mlflow.anthropic.autolog()
 
+import fcntl
+import json
+
 import random
 import re
 import secrets
 import select
 import subprocess
-import sys
 import threading
 import time
 from contextlib import contextmanager

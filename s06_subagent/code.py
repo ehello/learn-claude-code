@@ -18,7 +18,9 @@ the parent conversation.
 The subagent has no task tool, so it cannot delegate again.
 """
 
-import os
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
 
 import dagshub
 dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
@@ -262,7 +264,7 @@ def extract_text(content) -> str:
         if getattr(block, "type", None) == "text"
     )
 
-
+@mlflow.trace
 def run_subagent(prompt: str) -> str:
     print("\n\033[35m[Subagent started]\033[0m")
     messages = [{"role": "user", "content": prompt}]

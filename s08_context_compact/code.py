@@ -30,9 +30,9 @@ s08_context_compact.py - Context Compact
     prompt_too_long -> reactive_compact -> retry once
 """
 
-import glob
-import json
-import os
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
 
 import dagshub
 dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
@@ -41,6 +41,9 @@ import mlflow
 mlflow.set_experiment("echarts-test")
 mlflow.openai.autolog()
 mlflow.anthropic.autolog()
+
+import glob
+import json
 
 import re
 import subprocess

@@ -25,12 +25,10 @@ Test doubles belong in tests only.
                               return
 """
 
-from __future__ import annotations
-
-import asyncio
-import glob
-import json
 import os
+import sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
 
 import dagshub
 dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
@@ -39,6 +37,12 @@ import mlflow
 mlflow.set_experiment("echarts-test")
 mlflow.openai.autolog()
 mlflow.anthropic.autolog()
+
+from __future__ import annotations
+
+import asyncio
+import glob
+import json
 
 import subprocess
 import sys

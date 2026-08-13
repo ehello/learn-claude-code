@@ -18,12 +18,11 @@ Run:
                                    journal + result
 """
 
-import asyncio
-import fcntl
-import hashlib
-import importlib.util
-import json
+
 import os
+import sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
 
 import dagshub
 dagshub.init(repo_owner='ehello', repo_name='echarts-test', mlflow=True)
@@ -32,6 +31,12 @@ import mlflow
 mlflow.set_experiment("echarts-test")
 mlflow.openai.autolog()
 mlflow.anthropic.autolog()
+
+import asyncio
+import fcntl
+import hashlib
+import importlib.util
+import json
 
 import re
 import secrets
