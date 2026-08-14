@@ -641,7 +641,7 @@ def cron_scheduler_loop(stop_event: threading.Event = RUNTIME_STOP):
 
 
 @mlflow.trace
-def agent_loop(messages: list, context: dict | None = None):
+def agent_loop(messages: list):
     fired = consume_cron_queue() #fired表示被触发的
     scheduled_start = len(messages)
     for job in fired:
@@ -663,7 +663,7 @@ def agent_loop(messages: list, context: dict | None = None):
                 del messages[scheduled_start:]
                 restore_cron_jobs(waiting_for_ack)
             print(f"  [error] {type(error).__name__}: {error}")
-            return context
+            return
 
         messages.append({"role": "assistant", "content": response.content})
         if waiting_for_ack:
@@ -678,7 +678,7 @@ def agent_loop(messages: list, context: dict | None = None):
             if force:
                 messages.append({"role": "user", "content": force})
                 continue
-            return context
+            return
 
         results = []
         for block in response.content:
@@ -739,6 +739,7 @@ def start_runtime_threads():
         load_durable_jobs()
         RUNTIME_STOP.clear()
         runtime_threads.extend([
+            # 不传 args，target 无参调用，stop_event 用默认参数 RUNTIME_STOP
             threading.Thread(
                 target=cron_scheduler_loop,
                 name="cron-scheduler",
