@@ -643,6 +643,8 @@ def agent_loop(messages: list):
     fired = consume_cron_queue() #fired表示被触发的
     scheduled_start = len(messages)
     for job in fired:
+        # 只是普通 user 消息，等同用户亲手输入；[Scheduled] 前缀无代码语义，
+        # 仅标记来源是定时器。怎么完成任务由模型自行决定（如 'bash -c "date"' → 调 bash）
         messages.append({"role": "user", "content": f"[Scheduled] {job.prompt}"})
         print(f"  [cron] delivered {job.id}: {job.prompt[:60]}")
 

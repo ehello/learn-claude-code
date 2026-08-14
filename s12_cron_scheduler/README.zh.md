@@ -136,7 +136,7 @@ python s12_cron_scheduler/code.py
 
 可以依次输入：
 
-1. `Schedule "run date" every 2 minutes and keep it after restart.`
+1. `Schedule 'bash -c "date"' every 1 minutes and keep it after restart.`
 2. `List all cron jobs.`
 3. `Cancel the cron job you just created.`
 
