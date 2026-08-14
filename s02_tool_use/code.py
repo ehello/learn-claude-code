@@ -77,7 +77,7 @@ def run_bash(command: str) -> str:
         return f"Error: {e}"
 
 
-# -- New in s02: four tools --
+# -- New in s02: four tools 读查，写(改)增，删--
 
 def safe_path(p: str) -> Path:
     path = (WORKDIR / p).resolve()

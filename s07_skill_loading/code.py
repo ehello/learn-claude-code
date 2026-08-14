@@ -58,7 +58,7 @@ client = Anthropic(base_url=os.getenv("ANTHROPIC_BASE_URL"))
 MODEL = os.environ["MODEL_ID"]
 
 
-# -- Skill catalog --
+# -- Skill catalog 读查，写(改)增，删--
 
 class SkillLoader:
     def __init__(self, skills_dir: Path):

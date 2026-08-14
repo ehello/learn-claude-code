@@ -82,12 +82,11 @@ class Task:
     id: str
     subject: str
     description: str
-    status: str
-    owner: str | None
-    blockedBy: list[str]
+    status: str          # pending | in_progress | completed
+    owner: str | None    # 负责当前任务的 Agent
+    blockedBy: list[str] # 依赖的任务 ID 列表
 
-
-class TaskStore:
+class TaskStore: # 读查，写(改)增，删
     def __init__(self, directory: Path):
         self.directory = directory
 

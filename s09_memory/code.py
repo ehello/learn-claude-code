@@ -53,7 +53,7 @@ MEMORY_INDEX = MEMORY_DIR / "MEMORY.md"
 client = Anthropic(base_url=os.getenv("ANTHROPIC_BASE_URL"))
 MODEL = os.environ["MODEL_ID"]
 
-# -- Memory store --
+# -- Memory store 读查，写(改)增，删 -- 
 
 MEMORY_TYPES = ("user", "feedback", "project", "reference")
 TEMPORARY_MEMORY_MARKERS = (
