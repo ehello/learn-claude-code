@@ -261,14 +261,14 @@ register_hook("Stop", summary_hook)
 # -- New in s12: cron jobs 读查，写(改)增，删--
 
 @dataclass
-class CronJob:
+class CronJob: #参数说明见CronJob.md
     id: str
-    cron: str #cron 决定何时触发
-    prompt: str #prompt 是触发后交给 Agent 的任务
+    cron: str
+    prompt: str
     recurring: bool
     durable: bool
-    pending_delivery: bool = False #pending_delivery 表示任务已经到期但尚未被模型接收
-    last_fired: str | None = None #last_fired 防止同一分钟重复入队。
+    pending_delivery: bool = False
+    last_fired: str | None = None
 
 
 scheduled_jobs: dict[str, CronJob] = {}
@@ -367,7 +367,7 @@ def validate_cron(cron_expr: str) -> str | None:
 
 
 def save_durable_jobs():
-    with cron_lock:
+    with cron_lock:  # 阻塞等待
         payload = [
             asdict(job)
             for job in scheduled_jobs.values()
@@ -395,7 +395,7 @@ def load_durable_jobs():
         return
 
     loaded = 0
-    with cron_lock:
+    with cron_lock:  # 阻塞等待
         for item in payload:
             try:
                 job = CronJob(**item)
@@ -433,7 +433,7 @@ def schedule_job(cron: str, prompt: str, recurring: bool = True,
     if not prompt.strip():
         return "Prompt cannot be empty"
 
-    with cron_lock:
+    with cron_lock:  # 阻塞等待
         job = CronJob(
             id=new_cron_id(),
             cron=cron,
@@ -453,7 +453,7 @@ def schedule_job(cron: str, prompt: str, recurring: bool = True,
 
 
 def cancel_job(job_id: str) -> str:
-    with cron_lock:
+    with cron_lock:  # 阻塞等待
         job = scheduled_jobs.get(job_id)
         if job is None:
             return f"Job {job_id} not found"
@@ -490,7 +490,7 @@ def _enqueue_due_job(job: CronJob, minute_marker: str | None = None):
 
 def poll_due_jobs(moment: datetime):
     minute_marker = moment.strftime("%Y-%m-%d %H:%M")
-    with cron_lock:
+    with cron_lock:  # 阻塞等待
         for job in list(scheduled_jobs.values()):
             try:
                 if job.pending_delivery or job.last_fired == minute_marker:
@@ -503,7 +503,7 @@ def poll_due_jobs(moment: datetime):
 
 
 def consume_cron_queue() -> list[CronJob]:
-    with cron_lock:
+    with cron_lock:  # 阻塞等待
         jobs = list(cron_queue)
         cron_queue.clear()
     return jobs
@@ -512,7 +512,7 @@ def consume_cron_queue() -> list[CronJob]:
 def acknowledge_cron_jobs(jobs: list[CronJob]):
     changed: list[tuple[CronJob, bool]] = []
     removed: list[CronJob] = []
-    with cron_lock:
+    with cron_lock:  # 阻塞等待
         for delivered in jobs:
             current = scheduled_jobs.get(delivered.id)
             if current is None:
@@ -540,7 +540,7 @@ def acknowledge_cron_jobs(jobs: list[CronJob]):
 
 
 def restore_cron_jobs(jobs: list[CronJob]):
-    with cron_lock:
+    with cron_lock:  # 阻塞等待
         queued_ids = {job.id for job in cron_queue}
         for delivered in jobs:
             current = scheduled_jobs.get(delivered.id)
@@ -553,7 +553,7 @@ def restore_cron_jobs(jobs: list[CronJob]):
 
 
 def has_cron_queue() -> bool:
-    with cron_lock:
+    with cron_lock:  # 阻塞等待
         return bool(cron_queue)
 
 
@@ -566,7 +566,7 @@ def run_schedule_cron(cron: str, prompt: str, recurring: bool = True,
 
 
 def run_list_crons() -> str:
-    with cron_lock:
+    with cron_lock:  # 阻塞等待
         jobs = list(scheduled_jobs.values())
     if not jobs:
         return "No cron jobs."
@@ -629,14 +629,12 @@ def execute_tool(block) -> str:
 
 RUNTIME_STOP = threading.Event()
 runtime_threads: list[threading.Thread] = []
-runtime_started = False
-runtime_lock = threading.Lock()
 agent_lock = threading.Lock()
 session_history: list = []
 
 
 def cron_scheduler_loop(stop_event: threading.Event = RUNTIME_STOP):
-    while not stop_event.wait(1.0):
+    while not stop_event.wait(1.0):  # 间隔1s而非固定频率
         poll_due_jobs(datetime.now())
 
 
@@ -721,8 +719,12 @@ def run_agent_turn_locked(user_query: str | None = None):
 
 @mlflow.trace
 def queue_processor_loop(stop_event: threading.Event = RUNTIME_STOP):
-    while not stop_event.wait(0.2):
-        if not has_cron_queue() or not agent_lock.acquire(blocking=False):
+    while not stop_event.wait(0.2):  # 间隔0.2s而非固定频率
+
+        if not has_cron_queue() or not agent_lock.acquire(blocking=False):  
+        # 非阻塞等待
+        # 拿锁姿态与主线程(main 里 with agent_lock 阻塞)刻意不对称：
+        # 主线程优先，本消费者让路——抢不到就跳过，0.2s 后再试
             continue
         try:
             if has_cron_queue():
@@ -732,40 +734,30 @@ def queue_processor_loop(stop_event: threading.Event = RUNTIME_STOP):
 
 
 def start_runtime_threads():
-    global runtime_started
-    with runtime_lock:
-        if runtime_started:
-            return
-        load_durable_jobs()
-        RUNTIME_STOP.clear()
-        runtime_threads.extend([
-            # 不传 args，target 无参调用，stop_event 用默认参数 RUNTIME_STOP
-            threading.Thread(
-                target=cron_scheduler_loop,
-                name="cron-scheduler",
-                daemon=True,
-            ),
-            threading.Thread(
-                target=queue_processor_loop,
-                name="cron-queue-processor",
-                daemon=True,
-            ),
-        ])
-        for thread in runtime_threads:
-            thread.start()
-        runtime_started = True
+    load_durable_jobs()
+    RUNTIME_STOP.clear()
+    runtime_threads.extend([
+        # 不传 args，target 无参调用，stop_event 用默认参数 RUNTIME_STOP
+        threading.Thread(
+            target=cron_scheduler_loop,
+            name="cron-scheduler",
+            daemon=True,
+        ),
+        threading.Thread(
+            target=queue_processor_loop,
+            name="cron-queue-processor",
+            daemon=True,
+        ),
+    ])
+    for thread in runtime_threads:
+        thread.start()
 
 
 def stop_runtime_threads():
-    global runtime_started
-    with runtime_lock:
-        if not runtime_started:
-            return
-        RUNTIME_STOP.set()
-        for thread in runtime_threads:
-            thread.join(timeout=1)
-        runtime_threads.clear()
-        runtime_started = False
+    RUNTIME_STOP.set()
+    for thread in runtime_threads:
+        thread.join(timeout=1)
+    runtime_threads.clear()
 
 
 @mlflow.trace
@@ -781,7 +773,7 @@ def main():
                 break
             if query.strip().lower() in ("q", "exit", ""):
                 break
-            with agent_lock:
+            with agent_lock:  # 阻塞等待
                 run_agent_turn_locked(query)
     finally:
         stop_runtime_threads()
