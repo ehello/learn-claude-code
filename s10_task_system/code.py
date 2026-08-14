@@ -82,7 +82,7 @@ class Task:
     id: str
     subject: str
     description: str
-    status: str          # pending | in_progress | completed
+    status: str          # pending=unblocked | in_progress | completed
     owner: str | None    # 负责当前任务的 Agent
     blockedBy: list[str] # 依赖的任务 ID 列表
 

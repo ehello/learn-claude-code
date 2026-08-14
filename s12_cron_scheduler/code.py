@@ -258,17 +258,17 @@ register_hook("PostToolUse", large_output_hook)
 register_hook("Stop", summary_hook)
 
 
-# -- New in s12: cron jobs --
+# -- New in s12: cron jobs 读查，写(改)增，删--
 
 @dataclass
 class CronJob:
     id: str
-    cron: str
-    prompt: str
+    cron: str #cron 决定何时触发
+    prompt: str #prompt 是触发后交给 Agent 的任务
     recurring: bool
     durable: bool
-    pending_delivery: bool = False
-    last_fired: str | None = None
+    pending_delivery: bool = False #pending_delivery 表示任务已经到期但尚未被模型接收
+    last_fired: str | None = None #last_fired 防止同一分钟重复入队。
 
 
 scheduled_jobs: dict[str, CronJob] = {}
@@ -642,7 +642,7 @@ def cron_scheduler_loop(stop_event: threading.Event = RUNTIME_STOP):
 
 @mlflow.trace
 def agent_loop(messages: list, context: dict | None = None):
-    fired = consume_cron_queue()
+    fired = consume_cron_queue() #fired表示被触发的
     scheduled_start = len(messages)
     for job in fired:
         messages.append({"role": "user", "content": f"[Scheduled] {job.prompt}"})

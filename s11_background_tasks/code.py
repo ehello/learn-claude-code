@@ -132,6 +132,8 @@ def _format_bash_result(output: str, exit_code: int | None) -> str:
 
 
 def run_bash(command: str, run_in_background: bool = False) -> str:
+    # run_in_background 由上游 execute_tool 消费：为 True 时走 BACKGROUND.start，
+    # 根本不会到达这里。保留参数只为兼容 call_tool 的 handler(**block.input) 展开。
     return _format_bash_result(*_run_bash_process(command))
 
 
@@ -317,7 +319,7 @@ def call_tool(block) -> str:
 
 # -- New in s11: background execution --
 
-class BackgroundManager:
+class BackgroundManager: # 读查，写(改)增，删
     def __init__(self):
         self.tasks: dict[str, dict] = {}
         self.results: dict[str, str] = {}
