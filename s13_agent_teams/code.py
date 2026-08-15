@@ -1587,13 +1587,13 @@ TOOL_HANDLERS = {
     "get_task": run_get_task,
     "claim_task": run_claim_task,
     "complete_task": run_complete_task,
-    "spawn_teammate": run_spawn_teammate,
-    "list_teammates": run_list_teammates,
-    "send_message": run_send_message,
-    "request_shutdown": run_request_shutdown,
-    "request_plan": run_request_plan,
-    "review_plan": run_review_plan,
-    "create_worktree": run_create_worktree,
+    "spawn_teammate": run_spawn_teammate,      # 起一个 teammate 线程（独立对话+工具循环），一起就立即进入 working 阶段拿初始 prompt 干活
+    "list_teammates": run_list_teammates,      # 列出当前队友及状态
+    "send_message": run_send_message,          # 给 teammate 发消息（经 BUS 投递到对方收件箱）
+    "request_shutdown": run_request_shutdown,  # 请求 teammate 关机（对方确认后线程退出）
+    "request_plan": run_request_plan,          # 要求 teammate 先提交计划再动手，设置plan_gates[teammate] = "required" ，tool permission 做了硬约束
+    "review_plan": run_review_plan,            # 批复 teammate 的计划：approve 放行 / reject 打回重写
+    "create_worktree": run_create_worktree,    # 为任务建独立 git worktree，队友改动互不冲突
 }
 
 
@@ -1766,10 +1766,10 @@ def wait_for_cli_event() -> tuple[str, str | None]:
         if not prompt_visible:
             print("s13 >> ", end="", flush=True)
             prompt_visible = True
-        readable, _, _ = select.select([sys.stdin], [], [], 0.25)
+        readable, _, _ = select.select([sys.stdin], [], [], 0.25)  # 最多等待0.25s的阻塞等待：有输入立即返回，超时返回空，回头查 BUS
         if readable:
             line = sys.stdin.readline()
-            if line == "":
+            if line == "": #stdin 读到 EOF（Ctrl-D）
                 return "quit", None
             return "user", line.rstrip("\n")
 
@@ -1779,7 +1779,7 @@ def main():
     print("s13: agent teams")
     print("Enter a question, press Enter to send. Type q to quit.\n")
     history = []
-    had_teammates = False
+    # had_teammates = False
 
     while True:
         kind, payload = wait_for_cli_event()
@@ -1803,12 +1803,12 @@ def main():
         agent_loop(history)
         print_last_assistant_message(history)
 
-        if active_teammates:
-            had_teammates = True
-        elif had_teammates and not BUS.peek("lead"):
-            print("[all teammates shut down]")
-            had_teammates = False
-        print()
+        # if active_teammates:
+        #     had_teammates = True
+        # elif had_teammates and not BUS.peek("lead"):
+        #     print("[all teammates shut down]")
+        #     had_teammates = False
+        # print()
 
 
 if __name__ == "__main__":
