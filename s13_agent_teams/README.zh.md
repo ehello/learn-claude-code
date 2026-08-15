@@ -413,21 +413,22 @@ Lead：我已收到认证任务的结果，接下来继续协调其余工作。
 
 ## 试一下
 
-仓库里没有真实的"示例后端"，直接在 learn-claude-code 根目录跑会让队友改到课程代码。用仓库根的 `demo_backend_bak/` 模板（config.py、auth.py、tests/）重置出一个沙盒仓库来试：
+仓库里没有真实的"示例后端"，直接在 learn-claude-code 根目录跑会让队友改到课程代码。用 `sub_repo/demo_backend_bak/` 模板（config.py、auth.py、tests/）重置出一个沙盒仓库来试：
 
 ```sh
 cd learn-claude-code/sub_repo
-rm -rf demo_backend && cp -r demo_backend_bak demo_backend && cd demo_backend && git init && git add -A && git commit -m init   # worktree 需要至少一个提交
+rm -rf demo_backend auth_refactor_branch   # 顺手清掉模型上次可能建出的游离 worktree
+cp -r demo_backend_bak demo_backend && cd demo_backend && git init && git add -A && git commit -m init   # worktree 需要至少一个提交
 python ../../s13_agent_teams/code.py
 ```
 
-`WORKDIR = Path.cwd()` 会指向 demo_backend，任务板 `.tasks/`、收件箱 `.mailboxes/`、`.worktrees/` 和队友的所有改动都落在沙盒里，玩坏了重跑上面四行即可。
+`WORKDIR = Path.cwd()` 会指向 demo_backend，任务板 `.tasks/`、收件箱 `.mailboxes/`、`.worktrees/` 和队友的所有改动都落在沙盒里，玩坏了重跑上面几行即可。
 
-输入一个自然需求：
+输入一个自然需求（末尾的约束很重要——这是教学演示，不加的话模型容易把三个小文件重构成一个"大项目"）：
 
 ```text
-把后端重构拆到共享任务板，在依赖允许时并行完成配置、认证和测试。
-认证任务使用 worktree，保持现有接口，并在最后汇总结果。
+把后端重构拆到共享任务板，在依赖允许时并行完成配置、认证和测试。认证任务使用 worktree，保持现有接口，并在最后汇总结果。
+改动保持最小：不新增文件、不引入依赖，能展示流程就行。
 ```
 
 Lead 提出团队方案后回复：
