@@ -534,57 +534,57 @@ def create_worktree(name: str, task_id: str) -> str:
     return f"Worktree '{name}' created at {path} for task {task_id}"
 
 
-def remove_worktree(name: str, discard_changes: bool = False) -> str:
-    """Remove a registered checkout while always retaining its branch."""
-    error = validate_worktree_name(name)
-    if error:
-        return f"Error: {error}"
+# def remove_worktree(name: str, discard_changes: bool = False) -> str:
+#     """Remove a registered checkout while always retaining its branch."""
+#     error = validate_worktree_name(name)
+#     if error:
+#         return f"Error: {error}"
 
-    with task_lock:
-        path, error = _registered_worktree(name)
-        if error:
-            return f"Error: {error}"
-        bound = [task for task in list_tasks() if task.worktree == name]
-        if not bound:
-            return f"Error: Worktree '{name}' is not bound to a task"
-        active = [task for task in bound if task.status != "completed"]
-        if active:
-            return (f"Error: Worktree '{name}' is bound to active task "
-                    f"{active[0].id}; complete it before removal")
-        leased = [owner for owner, assignment in teammate_assignments.items()
-                  if Path(assignment["cwd"]).resolve() == path.resolve()]
-        if leased:
-            return (f"Error: Worktree '{name}' is still in use by "
-                    f"{', '.join(sorted(leased))}; wait for the turn to end")
-        ok, status = run_git(
-            ["status", "--porcelain", "--ignored"], cwd=path
-        )
-        if not ok:
-            return f"Error: Cannot verify worktree '{name}' status: {status}"
-        if status != "(no output)" and not discard_changes:
-            changed = len([line for line in status.splitlines() if line.strip()])
-            return (f"Error: Worktree '{name}' has {changed} uncommitted "
-                    "change(s); preserve or discard them manually")
+#     with task_lock:
+#         path, error = _registered_worktree(name)
+#         if error:
+#             return f"Error: {error}"
+#         bound = [task for task in list_tasks() if task.worktree == name]
+#         if not bound:
+#             return f"Error: Worktree '{name}' is not bound to a task"
+#         active = [task for task in bound if task.status != "completed"]
+#         if active:
+#             return (f"Error: Worktree '{name}' is bound to active task "
+#                     f"{active[0].id}; complete it before removal")
+#         leased = [owner for owner, assignment in teammate_assignments.items()
+#                   if Path(assignment["cwd"]).resolve() == path.resolve()]
+#         if leased:
+#             return (f"Error: Worktree '{name}' is still in use by "
+#                     f"{', '.join(sorted(leased))}; wait for the turn to end")
+#         ok, status = run_git(
+#             ["status", "--porcelain", "--ignored"], cwd=path
+#         )
+#         if not ok:
+#             return f"Error: Cannot verify worktree '{name}' status: {status}"
+#         if status != "(no output)" and not discard_changes:
+#             changed = len([line for line in status.splitlines() if line.strip()])
+#             return (f"Error: Worktree '{name}' has {changed} uncommitted "
+#                     "change(s); preserve or discard them manually")
 
-        args = ["worktree", "remove"]
-        if discard_changes:
-            args.append("--force")
-        args.append(str(path))
-        ok, result = run_git(args)
-        if not ok:
-            return f"Git error: {result}"
+#         args = ["worktree", "remove"]
+#         if discard_changes:
+#             args.append("--force")
+#         args.append(str(path))
+#         ok, result = run_git(args)
+#         if not ok:
+#             return f"Git error: {result}"
 
-        try:
-            for task in bound:
-                task.worktree = None
-                save_task(task)
-        except Exception as exc:
-            return (f"Partial success: Worktree '{name}' was removed and "
-                    f"branch '{_worktree_branch(name)}' retained, but task "
-                    f"unbinding failed: {exc}. Manual recovery is required.")
+#         try:
+#             for task in bound:
+#                 task.worktree = None
+#                 save_task(task)
+#         except Exception as exc:
+#             return (f"Partial success: Worktree '{name}' was removed and "
+#                     f"branch '{_worktree_branch(name)}' retained, but task "
+#                     f"unbinding failed: {exc}. Manual recovery is required.")
 
-    print(f"  [worktree] removed: {name}; branch retained")
-    return f"Worktree '{name}' removed; branch '{_worktree_branch(name)}' retained"
+#     print(f"  [worktree] removed: {name}; branch retained")
+#     return f"Worktree '{name}' removed; branch '{_worktree_branch(name)}' retained"
 
 
 # -- System Prompt --
@@ -604,8 +604,10 @@ PROMPT_SECTIONS = {
         "create a task-bound worktree only when a separate working directory "
         "would prevent conflicting edits. A teammate must complete its current "
         "Task before claiming another. A worktree changes tool default cwd "
-        "only; it is not a sandbox. Worktree removal stays with the host or "
-        "user. After spawning a teammate, end the current turn instead of "
+        "only; it is not a sandbox. After reviewing and merging a finished "
+        "wt/<name> branch, remove its worktree yourself with git worktree "
+        "remove (git refuses dirty checkouts). After spawning a teammate, end "
+        "the current turn instead of "
         "polling its status; the runtime will deliver team events and wake the "
         "Lead. React to those events, and shut teammates down when "
         "coordination is complete."

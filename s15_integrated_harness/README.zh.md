@@ -181,9 +181,9 @@ cron 调度器独立 daemon thread 每秒检查一次。durable 的一次性任�
 - idle 队友以原子操作认领一个就绪 task，assignment 同时记录 `task_id` 和有效 `cwd`
 - Lead 也可以把 ready `task_id` 直接传给 `spawn_teammate`，认领成功后才启动线程
 - 队友所有文件工具都使用该 `cwd`；只有 task owner 能完成任务，assignment 会保留到当前模型轮次结束
-- 移除保留在宿主侧的 `remove_worktree()` 函数中，模型不能调用。用户或宿主先检查任务所有权、assignment lease、后台工作和 Git 状态；破坏性移除需要另行取得用户确认
+- 移除没有专门函数：Lead 在 review、merge 之后自行用 `git worktree remove` 清理（git 自带脏目录保护，`wt/<name>` 分支保留），与看 diff、跑测试同属判断工作
 
-worktree 只改变工具的默认工作目录，用于分离 working copy，并不是安全沙箱。进程组清理也无法约束另建 session 的进程，因此删除保留为宿主操作。
+worktree 只改变工具的默认工作目录，用于分离 working copy，并不是安全沙箱。进程组清理也无法约束另建 session 的进程。
 
 认领或释放 task 会改变 assignment version，使旧的 plan approval 失效；普通 `send_message` 只传递消息，不会改变 task identity 或 plan 状态。
 

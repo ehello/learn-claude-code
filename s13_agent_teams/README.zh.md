@@ -286,19 +286,17 @@ if not error:
 
 > Worktree 只分开 Git 工作目录和分支，不是安全沙箱。Shell 命令仍能访问父进程有权访问的路径和资源。
 
-### 10. Worktree 移除由宿主负责
+### 10. Worktree 移除是 Lead 的判断工作
 
-模型可以创建任务绑定的 worktree，但不能移除它。清理保留为宿主函数，让用户或宿主先检查任务所有权、assignment lease 和 Git 状态。这个函数会拒绝 pending 或 in-progress 绑定以及当前轮次仍在使用的 lease。未明确选择破坏性移除时，已跟踪、未跟踪和已忽略文件都会阻止清理。
-
-`remove_worktree(name, discard_changes=True)` 只供已经另行取得用户明确确认的宿主调用。两种移除路径都会保留仓库里的 `wt/<name>` 分支，包括没有 upstream 的干净本地提交。移除成功后，任务绑定会被清空。
+harness 只负责机械的部分：创建 worktree、绑定任务、解析工作目录。移除则和看 diff、merge、跑测试属于同一层级——都是需要看内容做决策的判断工作，统一交给 Lead 在 review 之后用 `bash` 完成：
 
 ```text
-干净 worktree   → 宿主可移除目录，保留 wt/<name> 分支
-有改动 worktree → 由用户决定保留还是丢弃
-待办/进行中任务 → 拒绝移除
+队友 commit 到 wt/<name> → complete_task（机械，harness 记录）
+→ Lead 被团队事件唤醒 → 看 diff、merge、跑测试（判断）
+→ git worktree remove <path>（判断后的清理，git 自带脏目录保护）
 ```
 
-任务完成与 worktree 清理也互相独立。`complete_task` 记录任务结果；队友回到 IDLE 后，用户或宿主才检查、合并、保留或移除 worktree。
+没有单独的移除函数：`git worktree remove` 本身就会拒绝删除有未提交改动的 checkout（除非 `--force`），分支 `wt/<name>` 保留在仓库里，成果不会随目录消失。任务完成与 worktree 清理互相独立：`complete_task` 记录任务结果；队友回到 IDLE 后，Lead 才检查、合并、保留或移除 worktree。
 
 ### 11. 控制消息使用类型和 request_id
 
