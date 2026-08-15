@@ -464,7 +464,10 @@ def execute_tool(block) -> str:
 @mlflow.trace
 def agent_loop(messages: list):
     while True:
+        # 偷懒实现：只在 agent_loop 已经运行时轮询收割后台结果；模型结束回合后，完成的后台任务只能等下一次用户输入才被看到。
+        # 理论上 background_results应作为一个事件主动唤醒 agent_loop——s15_integrated_harness 的 async_event_loop（has_pending_background）实现了这一点。
         inject_background_results(messages)
+
         response = client.messages.create(
             model=MODEL,
             system=SYSTEM,

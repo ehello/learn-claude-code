@@ -6,7 +6,7 @@ s12 跑起来后是 **1 个进程、3 个线程**（主线程 + 2 个 daemon 线
 
 | 线程 | 入口 | 节拍 | 职责 |
 |------|------|------|------|
-| `主线程` | `main`（:771） | 阻塞在 `input()` | 读用户输入，顺带消费定时任务，拿到后调 `run_agent_turn_locked` 跑 Agent。|
+| `主线程` | `main`（:771） | 阻塞在 `input()` | 读用户输入，顺带消费`cron_queue`定时任务，拿到后调 `run_agent_turn_locked` 跑 Agent。|
 | `cron-scheduler生产者` | `cron_scheduler_loop`（:638） | 间隔 1 秒（`wait(1.0)`：每轮等 1 秒再干活，是固定间隔而非固定频率，周期含 `poll_due_jobs` 耗时会略漂移；cron 只有分钟粒度且 `last_fired` 按分钟去重，无需精确，30 秒轮询都够） | 调 `poll_due_jobs(now)`，把到点的 job 标记 `pending_delivery` 并放进 `cron_queue`——**只入队，不碰 LLM** |
 | `cron-queue-processor消费者` | `queue_processor_loop`（:721） | 间隔 0.2 秒（`wait(0.2)`：每轮等 0.2 秒再检查。等的是「`cron_queue` 出现任务」「`agent_lock` 被释放」这类不可预测的时刻，且希望一发生就立刻投递，0.2 秒即投递延迟上界：到点任务、排队任务最多等 0.2 秒就能送进 Agent） | 检查 `cron_queue`，非空且能抢到 `agent_lock` 时调 `run_agent_turn_locked()` 把定时任务送进 Agent |
 
