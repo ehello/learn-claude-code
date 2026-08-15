@@ -413,10 +413,18 @@ Lead：我已收到认证任务的结果，接下来继续协调其余工作。
 
 ## 试一下
 
+仓库里没有真实的"示例后端"，直接在 learn-claude-code 根目录跑会让队友改到课程代码。用仓库根的 `demo_backend_bak/` 模板（config.py、auth.py、tests/）重置出一个沙盒仓库来试：
+
 ```sh
 cd learn-claude-code
-python s13_agent_teams/code.py
+rm -rf demo_backend
+cp -r demo_backend_bak demo_backend
+cd demo_backend
+git init && git add -A && git commit -m init   # worktree 需要至少一个提交
+python ../s13_agent_teams/code.py
 ```
+
+`WORKDIR = Path.cwd()` 会指向 demo_backend，任务板 `.tasks/`、收件箱 `.mailboxes/`、`.worktrees/` 和队友的所有改动都落在沙盒里，玩坏了重跑上面四行即可。
 
 输入一个自然需求：
 

@@ -65,7 +65,7 @@ WORKDIR = Path.cwd()
 client = Anthropic(base_url=os.getenv("ANTHROPIC_BASE_URL"))
 MODEL = os.environ["MODEL_ID"]
 
-# -- Task System --
+# -- Task System 读查，写(改)增，删--
 
 TASKS_DIR = WORKDIR / ".tasks"
 TASKS_ROOT = TASKS_DIR.resolve()
@@ -1370,7 +1370,7 @@ def spawn_teammate_thread(name: str, role: str, prompt: str,
     )
 
 
-# -- Lead Team Tools --
+# -- Lead Team Tools 读查，写(改)增，删--
 
 def run_spawn_teammate(name: str, role: str, prompt: str,
                        task_id: str | None = None,
