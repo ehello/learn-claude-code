@@ -1,3 +1,24 @@
+# 补充
+
+# Workflow(run_workflow) 工具
+先给一个清晰的认知：**从主循环的视角看，`Workflow` 就是一个普通工具**——一次 `tool_use` 进去，一个 `tool_result` 回来，模型照常根据结果决定下一步。脚本执行、N 个子 agent、journal、resume、进度事件，这些复杂度全部藏在工具边界后面，主 agent 循环一行都不用改。
+
+上下文也随之被工具边界隔开：主 agent 的 `messages[]` 不会流进 workflow，想让脚本看到什么必须显式打包进 `args`；每个 `agent()` 起的子 agent 只看到那条 prompt；脚本最终只有 return 值回到主循环。
+
+严格说它还是个**异步**工具：运行时先发出 `async_launched`，脚本执行期间的进度以 `workflow_phase` / `workflow_agent` / `workflow_log` 进度事件输出，最终结果以 `task_notification` 事件送达——复用的正是 s11 后台任务那套通知机制，而不是让主循环阻塞等编排跑完。
+
+---
+- workflow 本质上也是 **DAG**（任务依赖构成有向无环图），不过是动态DAG：这边编排器是一段普通程序，`for` / `if` 可以基于上一步的输出决定再发起多少个 `agent()`（比如每条 finding 派一个验证 agent），图随执行**动态展开**。代价是断点续跑不能靠"第 N 个节点"对位，所以后文的 journal 才需要按调用内容做稳定哈希 key——这两个设计是配套的。
+- 区别于 Airflow 那类**静态 DAG 引擎**不同——那边图是数据，执行前必须完整声明；
+
+# create_workflow 工具
+
+本章代码里**没有** `create_workflow` 这类工具：workflow 不能由模型创建，只能由用户预先用 Python 写好、注册进 `WORKFLOWS` registry（本章只注册了 `review-changes` 一个），模型调用 `Workflow` 时只能报名字、传 `args`。
+
+为什么没有：教学代码的简化设计。支持模型即席提交脚本需要先做一个受限沙箱（否则模型等于在宿主进程里跑任意代码），这超出了本章要讲的编排主题，所以直接砍掉这条路，工具 schema 只收 `name` / `args` / `resume_from_run_id`。
+
+真实的 Claude Code **有**这个能力，但也不是靠单独的 `create_workflow` 工具——还是同一个 `Workflow` 工具，入口参数三选一：`script`（模型即席写一段 JavaScript 编排脚本内联提交，首次运行时持久化成脚本文件并返回 `scriptPath`，"创建"就发生在这一步）、`scriptPath`（迭代修改后按路径重跑）、`name`（跑保存好的具名 workflow）。s16 只保留了 `name` 这一条入口。它敢让模型提交脚本的前提是一个受限 JS 沙箱：脚本没有文件/网络/进程权限，所有副作用只能通过 `agent()` 派子 agent、走正常工具权限体系。s16 不做沙箱（超纲），于是用"代码只能来自宿主"替代"沙箱"来守住同一条信任边界——这是教学简化，不是该模式的本质限制。
+
 # s16: Workflow Runtime — 模型决定单步，脚本决定编排
 
 [English](README.md) · [中文](README.zh.md) · [日本語](README.ja.md)
@@ -7,14 +28,6 @@ s01 → ... → s14 → [s15](../s15_integrated_harness/) → `s16` → [s17](..
 > *"一次 tool_use，跑完一整套编排"* — `Workflow` 工具启动一个可恢复的脚本运行时，协调多次 agent 调用。
 >
 > **Harness 层**: 编排 — 在单 agent 循环之上，执行保存好的多 agent 脚本。
-
----
-
-先给一个清晰的认知：**从主循环的视角看，`Workflow` 就是一个普通工具**——一次 `tool_use` 进去，一个 `tool_result` 回来，模型照常根据结果决定下一步。脚本执行、N 个子 agent、journal、resume、进度事件，这些复杂度全部藏在工具边界后面，主 agent 循环一行都不用改。
-
-上下文也随之被工具边界隔开：主 agent 的 `messages[]` 不会流进 workflow，想让脚本看到什么必须显式打包进 `args`；每个 `agent()` 起的子 agent 只看到那条 prompt；脚本最终只有 return 值回到主循环。
-
-严格说它还是个**异步**工具：运行时先发出 `async_launched`，脚本执行期间的进度以 `workflow_phase` / `workflow_agent` / `workflow_log` 进度事件输出，最终结果以 `task_notification` 事件送达——复用的正是 s11 后台任务那套通知机制，而不是让主循环阻塞等编排跑完。
 
 ---
 

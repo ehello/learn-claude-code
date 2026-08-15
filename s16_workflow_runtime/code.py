@@ -827,6 +827,9 @@ def load_integrated_host():
 
 # -- CLI --
 async def run_demo(argv):
+    # demo/resume 模式不经过 agent_loop：没有模型参与，直接调用 Workflow(review-changes) 的
+    # tool handler，等价于模型发出一次 tool_use 后 harness 做的那步分发。
+    # 可以观察事件流、journal 和续跑。
     resume_id = None
     if argv and argv[0] == "resume":
         resume_id = _read_last_run()
