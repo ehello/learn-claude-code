@@ -416,9 +416,8 @@ Lead：我已收到认证任务的结果，接下来继续协调其余工作。
 仓库里没有真实的"示例后端"，直接在 learn-claude-code 根目录跑会让队友改到课程代码。用 `sub_repo/demo_backend_bak/` 模板（config.py、auth.py、tests/）重置出一个沙盒仓库来试：
 
 ```sh
-cd learn-claude-code/sub_repo
-rm -rf demo_backend auth_refactor_branch   # 顺手清掉模型上次可能建出的游离 worktree
-cp -r demo_backend_bak demo_backend && cd demo_backend && git init && git add -A && git commit -m init   # worktree 需要至少一个提交
+cd learn-claude-code/sub_repo/demo_backend
+cd .. && find . -mindepth 1 -maxdepth 1 ! -name demo_backend_bak -exec rm -rf {} + && cp -r demo_backend_bak demo_backend && cd demo_backend && git init && git add -A && git commit -m init # worktree 需要至少一个提交
 python ../../s13_agent_teams/code.py
 ```
 
@@ -427,8 +426,7 @@ python ../../s13_agent_teams/code.py
 输入一个自然需求（末尾的约束很重要——这是教学演示，不加的话模型容易把三个小文件重构成一个"大项目"）：
 
 ```text
-把后端重构拆到共享任务板，在依赖允许时并行完成配置、认证和测试。认证任务使用 worktree，保持现有接口，并在最后汇总结果。
-改动保持最小：不新增文件、不引入依赖，能展示流程就行。
+把后端重构拆到共享任务板，按 config、auth 和 tests 三个teammate并行分工。务必为 auth teammate 创建了 worktree。每个teammate改动仅允许改动最多5行代码：不新增文件、不引入依赖，能展示流程就行。
 ```
 
 Lead 提出团队方案后回复：
